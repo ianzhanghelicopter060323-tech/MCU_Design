@@ -1,0 +1,246 @@
+#include "Beep.h"
+#include "Flash.h"
+#include "LCD.h"
+#include "RAM.h"
+#include "SPI.h"
+#include "Telegraph.h"
+#include "UART.h"
+#include "delay.h"
+#include <string.h>
+
+static void PrintHexLine(const char *label, const uint8_t *data, uint32_t length)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    UART_H1_SendString(label);
+    for (uint32_t i = 0U; i < length; ++i)
+    {
+        UART_H1_SendByte(' ');
+        UART_H1_SendByte((uint8_t)digits[data[i] >> 4]);
+        UART_H1_SendByte((uint8_t)digits[data[i] & 0x0FU]);
+    }
+    UART_H1_SendString("\r\n");
+}
+
+static void TestFlashPage(void)
+{
+    // 最后一个扇区内的独立测试地址，4 个字节都在同一页中。
+    const uint32_t address = FLASH_CAPACITY_BYTES - FLASH_SECTOR_SIZE_BYTES + 0x80U;
+    static const uint8_t expected_id[] = {0xEFU, 0x40U, 0x16U};
+    static const uint8_t pattern[] = {'H', 'i', 0x55U, 0xAAU};
+    uint8_t id[sizeof(expected_id)];
+    uint8_t readback[sizeof(pattern)];
+    uint8_t status;
+    ErrorStatus write_result;
+
+    UART_H1_SendString("Flash test @ 0x3FF080\r\n");
+    Flash_ReadJedecId(id);
+    PrintHexLine("JEDEC:", id, sizeof(id));
+    if (memcmp(id, expected_id, sizeof(id)) != 0)
+    {
+        UART_H1_SendString("FAIL: unexpected JEDEC ID\r\n");
+        return;
+    }
+
+    status = Flash_ReadStatus();
+    PrintHexLine("SR1 before:", &status, 1U);
+    if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("FAIL: Flash not ready for read\r\n");
+        return;
+    }
+    PrintHexLine("Before:", readback, sizeof(readback));
+
+    if (memcmp(readback, pattern, sizeof(pattern)) == 0)
+    {
+        UART_H1_SendString("PASS: existing data matches\r\n");
+        return;
+    }
+
+    // 只编程全为 FF 的测试字节，已有数据的区域保留原样。
+    for (uint32_t i = 0U; i < sizeof(readback); ++i)
+    {
+        if (readback[i] != 0xFFU)
+        {
+            UART_H1_SendString("SKIP: test bytes are not blank\r\n");
+            return;
+        }
+    }
+
+    status = Flash_ProbeWriteEnable();
+    PrintHexLine("SR1 after WREN:", &status, 1U);
+    if ((status & (FLASH_STATUS_BUSY | FLASH_STATUS_WEL)) != FLASH_STATUS_WEL)
+    {
+        UART_H1_SendString("FAIL: write enable\r\n");
+        return;
+    }
+
+    PrintHexLine("Write:", pattern, sizeof(pattern));
+    write_result = Flash_Write(address, pattern, sizeof(pattern));
+    status = Flash_ReadStatus();
+    PrintHexLine("SR1 after program:", &status, 1U);
+    if (write_result != SUCCESS)
+    {
+        UART_H1_SendString("FAIL: page program\r\n");
+    }
+
+    if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("FAIL: Flash not ready for readback\r\n");
+        return;
+    }
+    PrintHexLine("Readback:", readback, sizeof(readback));
+
+    if (memcmp(readback, pattern, sizeof(pattern)) != 0)
+    {
+        UART_H1_SendString("FAIL: readback mismatch\r\n");
+    }
+    else if (write_result == SUCCESS)
+    {
+        UART_H1_SendString("PASS: page program and readback\r\n");
+    }
+}
+
+static void TestFlashText(void)
+{
+    // 使用最后一个扇区内的测试地址，文本从页末开始，覆盖跨页写入。
+    const uint32_t address = FLASH_CAPACITY_BYTES - FLASH_SECTOR_SIZE_BYTES + 252U;
+    static const uint8_t text[] = "Hello Flash";
+    uint8_t readback[sizeof(text)];
+
+    if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("Flash: read failed\r\n");
+        return;
+    }
+
+    // 已经写入相同文本时直接回读，避免反复编程。
+    if (memcmp(readback, text, sizeof(text)) != 0)
+    {
+        for (uint32_t i = 0U; i < sizeof(readback); ++i)
+        {
+            if (readback[i] != 0xFFU)
+            {
+                UART_H1_SendString("Flash: test area in use\r\n");
+                return;
+            }
+        }
+
+        UART_H1_SendString("Flash write: ");
+        UART_H1_SendString((const char *)text);
+        UART_H1_SendString("\r\n");
+
+        if (Flash_Write(address, text, sizeof(text)) != SUCCESS)
+        {
+            UART_H1_SendString("Flash: program failed\r\n");
+            return;
+        }
+
+        if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+        {
+            UART_H1_SendString("Flash: readback failed\r\n");
+            return;
+        }
+
+        if (memcmp(readback, text, sizeof(text)) != 0)
+        {
+            PrintHexLine("Flash readback mismatch:", readback, sizeof(readback));
+            return;
+        }
+    }
+    else
+    {
+        UART_H1_SendString("Flash: text already present\r\n");
+    }
+
+    UART_H1_SendString("Flash read: ");
+    UART_H1_SendString((const char *)readback);
+    UART_H1_SendString("\r\n");
+}
+
+static void TestRamText(void)
+{
+    // 在 SRAM 尾部跨过 32 字节页边界，验证连续读写。
+    const uint32_t address = RAM_CAPACITY_BYTES - 36U;
+    static const uint8_t text[] = "Hello RAM";
+    uint8_t readback[sizeof(text)];
+
+    UART_H1_SendString("RAM write: ");
+    UART_H1_SendString((const char *)text);
+    UART_H1_SendString("\r\n");
+
+    if (RAM_Write(address, text, sizeof(text)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM: write failed\r\n");
+        return;
+    }
+
+    if (RAM_Read(address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM: readback failed\r\n");
+        return;
+    }
+
+    // 先校验完整文本和结束符，再按字符串输出。
+    if (memcmp(readback, text, sizeof(text)) != 0)
+    {
+        PrintHexLine("RAM readback mismatch:", readback, sizeof(readback));
+        return;
+    }
+
+    UART_H1_SendString("RAM read: ");
+    UART_H1_SendString((const char *)readback);
+    UART_H1_SendString("\r\n");
+}
+
+int main(void)
+{
+    uint8_t rx_data;
+
+    // 先输出测试文本，便于单独排查 H1 的发送链路。
+    UART_H1_Init(115200U);
+    UART_H1_TestOutput();
+
+    Delay_Init();
+    Beep_Init();
+    Telegraph_Init();
+
+    // Flash 和屏幕保持未选中。SRAM 先由板上电阻上拉，SPI2 启动后再设置模式。
+    Flash_Init();
+    LCD_Init();
+    SPI2_Init();
+    RAM_Init();
+
+    UART_STM2ESP_Init();
+    UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text.\r\n");
+
+    while (1)
+    {
+		// Beep_Short();
+		// delay_ms(1000);
+
+        if (UART_H1_TryReceiveByte(&rx_data) != SUCCESS)
+        {
+            continue;
+        }
+
+        if (rx_data == 'F')
+        {
+            TestFlashPage();
+        }
+        else if (rx_data == 'T')
+        {
+            TestFlashText();
+        }
+        else if (rx_data == 'R')
+        {
+            TestRamText();
+        }
+#ifdef ENABLE_MEMORY_TEST
+        else
+        {
+            UART_H1_SendByte(rx_data);
+        }
+#endif
+    }
+}

@@ -1,0 +1,25 @@
+#include "Beep.h"
+#include "delay.h"
+#include "stm32f10x.h"
+
+void Beep_Init(void)
+{
+    GPIO_InitTypeDef gpio;
+
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
+
+    // PA6 经 Q2 驱动有源蜂鸣器，先置低再切换为输出，避免上电误鸣。
+    GPIO_ResetBits(GPIOA, GPIO_Pin_6);
+    gpio.GPIO_Pin = GPIO_Pin_6;
+    gpio.GPIO_Speed = GPIO_Speed_2MHz;
+    gpio.GPIO_Mode = GPIO_Mode_Out_PP;
+    GPIO_Init(GPIOA, &gpio);
+}
+
+void Beep_Short(void)
+{
+    // PA6 拉高发声，延时结束后拉低恢复静音。
+    GPIO_SetBits(GPIOA, GPIO_Pin_6);
+    delay_ms(200U);
+    GPIO_ResetBits(GPIOA, GPIO_Pin_6);
+}
