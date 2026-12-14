@@ -8,6 +8,9 @@
 #include "delay.h"
 #include <string.h>
 
+static const uint32_t flash_text_address = FLASH_CAPACITY_BYTES - FLASH_SECTOR_SIZE_BYTES + 252U;
+static const uint8_t flash_test_text[] = "Hello Flash";
+
 static void PrintHexLine(const char *label, const uint8_t *data, uint32_t length)
 {
     static const char digits[] = "0123456789ABCDEF";
@@ -104,18 +107,16 @@ static void TestFlashPage(void)
 static void TestFlashText(void)
 {
     // 使用最后一个扇区内的测试地址，文本从页末开始，覆盖跨页写入。
-    const uint32_t address = FLASH_CAPACITY_BYTES - FLASH_SECTOR_SIZE_BYTES + 252U;
-    static const uint8_t text[] = "Hello Flash";
-    uint8_t readback[sizeof(text)];
+    uint8_t readback[sizeof(flash_test_text)];
 
-    if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+    if (Flash_Read(flash_text_address, readback, sizeof(readback)) != SUCCESS)
     {
         UART_H1_SendString("Flash: read failed\r\n");
         return;
     }
 
     // 已经写入相同文本时直接回读，避免反复编程。
-    if (memcmp(readback, text, sizeof(text)) != 0)
+    if (memcmp(readback, flash_test_text, sizeof(flash_test_text)) != 0)
     {
         for (uint32_t i = 0U; i < sizeof(readback); ++i)
         {
@@ -127,22 +128,22 @@ static void TestFlashText(void)
         }
 
         UART_H1_SendString("Flash write: ");
-        UART_H1_SendString((const char *)text);
+        UART_H1_SendString((const char *)flash_test_text);
         UART_H1_SendString("\r\n");
 
-        if (Flash_Write(address, text, sizeof(text)) != SUCCESS)
+        if (Flash_Write(flash_text_address, flash_test_text, sizeof(flash_test_text)) != SUCCESS)
         {
             UART_H1_SendString("Flash: program failed\r\n");
             return;
         }
 
-        if (Flash_Read(address, readback, sizeof(readback)) != SUCCESS)
+        if (Flash_Read(flash_text_address, readback, sizeof(readback)) != SUCCESS)
         {
             UART_H1_SendString("Flash: readback failed\r\n");
             return;
         }
 
-        if (memcmp(readback, text, sizeof(text)) != 0)
+        if (memcmp(readback, flash_test_text, sizeof(flash_test_text)) != 0)
         {
             PrintHexLine("Flash readback mismatch:", readback, sizeof(readback));
             return;
@@ -156,6 +157,41 @@ static void TestFlashText(void)
     UART_H1_SendString("Flash read: ");
     UART_H1_SendString((const char *)readback);
     UART_H1_SendString("\r\n");
+}
+
+static void SendStoredFlashText(void)
+{
+    uint8_t readback[sizeof(flash_test_text)];
+    if (Flash_Read(flash_text_address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("Flash: read failed\r\n");
+        return;
+    }
+
+    const uint8_t *end = (const uint8_t *)memchr(readback, '\0', sizeof(readback));
+    if (end == NULL || end == readback)
+    {
+        UART_H1_SendString("Flash: no stored text\r\n");
+        return;
+    }
+    for (const uint8_t *byte = readback; byte < end; ++byte)
+    {
+        if (!((*byte >= 'A' && *byte <= 'Z') ||
+              (*byte >= 'a' && *byte <= 'z') || *byte == ' '))
+        {
+            UART_H1_SendString("Flash: unsupported keyboard character\r\n");
+            return;
+        }
+    }
+
+    UART_H1_SendString("Sending stored Flash text to ESP32 in two seconds\r\n");
+    // SysTick 是 24 位计数器，72 MHz 下每次只等待 100 ms。
+    for (uint32_t i = 0U; i < 20U; ++i)
+    {
+        delay_ms(100U);
+    }
+    UART_STM2ESP_Send(readback, (uint32_t)(end - readback));
+    UART_H1_SendString("Flash text sent to ESP32\r\n");
 }
 
 static void TestRamText(void)
@@ -212,12 +248,17 @@ int main(void)
     RAM_Init();
 
     UART_STM2ESP_Init();
-    UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text.\r\n");
+    UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");
 
     while (1)
     {
 		// Beep_Short();
 		// delay_ms(1000);
+
+        while (UART_STM2ESP_TryReceiveByte(&rx_data) == SUCCESS)
+        {
+            UART_H1_SendByte(rx_data);
+        }
 
         if (UART_H1_TryReceiveByte(&rx_data) != SUCCESS)
         {
@@ -235,6 +276,10 @@ int main(void)
         else if (rx_data == 'R')
         {
             TestRamText();
+        }
+        else if (rx_data == 'E')
+        {
+            SendStoredFlashText();
         }
 #ifdef ENABLE_MEMORY_TEST
         else

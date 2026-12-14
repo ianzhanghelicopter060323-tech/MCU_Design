@@ -38,12 +38,25 @@ void UART_H1_Init(uint32_t baud_rate)
     UART_InitPort(USART1, GPIO_Pin_9, GPIO_Pin_10, baud_rate);
 }
 
-void UART_H1_SendByte(uint8_t data)
+static void UART_SendByte(USART_TypeDef *usart, uint8_t data)
 {
-    while (USART_GetFlagStatus(USART1, USART_FLAG_TXE) == RESET)
+    while (USART_GetFlagStatus(usart, USART_FLAG_TXE) == RESET)
     {
     }
-    USART_SendData(USART1, data);
+    USART_SendData(usart, data);
+}
+
+void UART_STM2ESP_Send(const uint8_t *data, uint32_t length)
+{
+    for (uint32_t i = 0U; i < length; ++i)
+    {
+        UART_SendByte(USART2, data[i]);
+    }
+}
+
+void UART_H1_SendByte(uint8_t data)
+{
+    UART_SendByte(USART1, data);
 }
 
 void UART_H1_SendString(const char *text)
@@ -55,16 +68,16 @@ void UART_H1_SendString(const char *text)
     }
 }
 
-ErrorStatus UART_H1_TryReceiveByte(uint8_t *data)
+static ErrorStatus UART_TryReceiveByte(USART_TypeDef *usart, uint8_t *data)
 {
     const uint16_t error_flags = USART_FLAG_ORE | USART_FLAG_NE |
                                  USART_FLAG_FE | USART_FLAG_PE;
-    uint16_t status = USART1->SR;
+    uint16_t status = usart->SR;
 
     // 先读 SR，再读 DR，清除接收错误并丢弃本次数据。
     if ((status & error_flags) != 0U)
     {
-        (void)USART_ReceiveData(USART1);
+        (void)USART_ReceiveData(usart);
         return ERROR;
     }
 
@@ -73,8 +86,18 @@ ErrorStatus UART_H1_TryReceiveByte(uint8_t *data)
         return ERROR;
     }
 
-    *data = (uint8_t)USART_ReceiveData(USART1);
+    *data = (uint8_t)USART_ReceiveData(usart);
     return SUCCESS;
+}
+
+ErrorStatus UART_STM2ESP_TryReceiveByte(uint8_t *data)
+{
+    return UART_TryReceiveByte(USART2, data);
+}
+
+ErrorStatus UART_H1_TryReceiveByte(uint8_t *data)
+{
+    return UART_TryReceiveByte(USART1, data);
 }
 
 void UART_H1_TestOutput(void)

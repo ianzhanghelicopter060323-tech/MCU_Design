@@ -1,0 +1,16 @@
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "esp_err.h"
+#include "freertos/FreeRTOS.h"
+
+/* 启动 NimBLE。连接回调在 NimBLE 任务中运行。 */
+esp_err_t Bluetooth_init(void (*connection_changed)(bool connected));
+
+/* 由单个应用任务调用，发送一个 ASCII 字母或空格。 */
+esp_err_t Bluetooth_send(uint8_t ascii);
+
+/* 读取主机最新写入的 LED 报告。位 0、1、2 分别为 Num/Caps/Scroll Lock。 */
+bool Bluetooth_recieve(uint8_t *leds, TickType_t timeout);

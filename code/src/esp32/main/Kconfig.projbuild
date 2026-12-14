@@ -1,0 +1,11 @@
+menu "Telegraph keyboard"
+
+config TELEGRAPH_UART0_TEST
+    bool "Accept BLE keyboard test input on the UART0 console"
+    default n
+    depends on ESP_CONSOLE_UART_DEFAULT
+    help
+        Accept ASCII letters and spaces from the UART0 serial monitor
+        in addition to the STM32 UART1 input.
+
+endmenu

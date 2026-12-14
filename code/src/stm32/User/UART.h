@@ -5,6 +5,8 @@
 
 // ESP32 业务串口使用 USART2，固定为 115200 baud、8N1。
 void UART_STM2ESP_Init(void);
+void UART_STM2ESP_Send(const uint8_t *data, uint32_t length);
+ErrorStatus UART_STM2ESP_TryReceiveByte(uint8_t *data);
 
 // H1 排针使用 USART1，波特率由调用方指定，帧格式为 8N1。
 void UART_H1_Init(uint32_t baud_rate);
