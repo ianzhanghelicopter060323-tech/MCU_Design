@@ -12,6 +12,9 @@ void LCD_Show(void);
 // 在屏幕底部显示电池电压，参数单位为 mV。
 void LCD_ShowBatteryVoltage(uint16_t millivolts);
 
+// 在屏幕顶部从旧到新显示最近三个按键周期。
+void LCD_ShowButtonHistory(uint8_t history);
+
 // LCD_Init() 后写入矩形像素。RGB565 按行排列，高字节在前。
 // 窗口越界或数据长度与窗口不匹配时直接返回。
 void LCD_Send(uint16_t x, uint16_t y, uint16_t width, uint16_t height,

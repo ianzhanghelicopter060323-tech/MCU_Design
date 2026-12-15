@@ -1,8 +1,9 @@
 .\objects\telegraph.o: User\Telegraph.c
 .\objects\telegraph.o: User\Telegraph.h
+.\objects\telegraph.o: E:\keil\ARM\ARMCC\Bin\..\include\stdbool.h
+.\objects\telegraph.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
 .\objects\telegraph.o: .\Start\stm32f10x.h
 .\objects\telegraph.o: .\Start\core_cm3.h
-.\objects\telegraph.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
 .\objects\telegraph.o: .\Start\system_stm32f10x.h
 .\objects\telegraph.o: .\User\stm32f10x_conf.h
 .\objects\telegraph.o: .\Library\stm32f10x_adc.h

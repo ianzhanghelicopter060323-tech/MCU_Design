@@ -35,6 +35,7 @@
 .\objects\main.o: User\RAM.h
 .\objects\main.o: User\SPI.h
 .\objects\main.o: User\Telegraph.h
+.\objects\main.o: E:\keil\ARM\ARMCC\Bin\..\include\stdbool.h
 .\objects\main.o: User\UART.h
 .\objects\main.o: .\Library\delay.h
 .\objects\main.o: User\../Static/lcd_test_photo_rgb565.h

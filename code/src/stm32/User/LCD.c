@@ -121,9 +121,7 @@ void LCD_Send(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
     LCD_Command(0x29U, 0, 0U);
 }
 
-void LCD_ShowBatteryVoltage(uint16_t millivolts)
-{
-    static const uint8_t digits[][7] = {
+static const uint8_t digits[][7] = {
         {0x0EU, 0x11U, 0x13U, 0x15U, 0x19U, 0x11U, 0x0EU}, // 0
         {0x04U, 0x0CU, 0x04U, 0x04U, 0x04U, 0x04U, 0x0EU}, // 1
         {0x0EU, 0x11U, 0x01U, 0x02U, 0x04U, 0x08U, 0x1FU}, // 2
@@ -134,33 +132,28 @@ void LCD_ShowBatteryVoltage(uint16_t millivolts)
         {0x1FU, 0x01U, 0x02U, 0x04U, 0x08U, 0x08U, 0x08U}, // 7
         {0x0EU, 0x11U, 0x11U, 0x0EU, 0x11U, 0x11U, 0x0EU}, // 8
         {0x0EU, 0x11U, 0x11U, 0x0FU, 0x01U, 0x01U, 0x0EU}  // 9
-    };
-    static const uint8_t blank[7] = {0U};
-    static const uint8_t point[] = {0U, 0U, 0U, 0U, 0U, 0x0CU, 0x0CU};
-    static const uint8_t unit_v[] = {0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0AU, 0x04U};
-    const uint16_t centivolts = (millivolts + 5U) / 10U;
-    const uint8_t *const glyphs[] = {
-        centivolts >= 1000U ? digits[centivolts / 1000U] : blank,
-        digits[centivolts / 100U % 10U], point,
-        digits[centivolts / 10U % 10U], digits[centivolts % 10U], unit_v
-    };
+};
+static const uint8_t blank[7] = {0U};
+
+static void LCD_DrawGlyphs(uint16_t top, const uint8_t *const *glyphs, uint16_t count)
+{
     enum
     {
         SCALE = 2,
         CELL_WIDTH = 6,
-        GLYPH_HEIGHT = sizeof(point),
-        PADDING = 4,
-        TEXT_WIDTH = sizeof(glyphs) / sizeof(glyphs[0]) * CELL_WIDTH * SCALE
+        GLYPH_HEIGHT = sizeof(blank),
+        PADDING = 4
     };
+    const uint16_t text_width = count * CELL_WIDTH * SCALE;
 
-    LCD_BeginPixels((LCD_WIDTH - TEXT_WIDTH - 2U * PADDING) / 2U, 132U,
-                    TEXT_WIDTH + 2U * PADDING, GLYPH_HEIGHT * SCALE + 2U * PADDING);
+    LCD_BeginPixels((LCD_WIDTH - text_width - 2U * PADDING) / 2U, top,
+                    text_width + 2U * PADDING, GLYPH_HEIGHT * SCALE + 2U * PADDING);
     for (uint16_t y = 0U; y < GLYPH_HEIGHT * SCALE + 2U * PADDING; ++y)
     {
-        for (uint16_t x = 0U; x < TEXT_WIDTH + 2U * PADDING; ++x)
+        for (uint16_t x = 0U; x < text_width + 2U * PADDING; ++x)
         {
             uint8_t pixel = 0U;
-            if (x >= PADDING && x < PADDING + TEXT_WIDTH &&
+            if (x >= PADDING && x < PADDING + text_width &&
                 y >= PADDING && y < PADDING + GLYPH_HEIGHT * SCALE)
             {
                 uint16_t column = (x - PADDING) / SCALE;
@@ -173,6 +166,31 @@ void LCD_ShowBatteryVoltage(uint16_t millivolts)
     }
     GPIO_SetBits(GPIOB, LCD_CS);
     LCD_Command(0x29U, 0, 0U);
+}
+
+void LCD_ShowBatteryVoltage(uint16_t millivolts)
+{
+    static const uint8_t point[] = {0U, 0U, 0U, 0U, 0U, 0x0CU, 0x0CU};
+    static const uint8_t unit_v[] = {0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0AU, 0x04U};
+    const uint16_t centivolts = (millivolts + 5U) / 10U;
+    const uint8_t *const glyphs[] = {
+        centivolts >= 1000U ? digits[centivolts / 1000U] : blank,
+        digits[centivolts / 100U % 10U], point,
+        digits[centivolts / 10U % 10U], digits[centivolts % 10U], unit_v
+    };
+    LCD_DrawGlyphs(132U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
+}
+
+void LCD_ShowButtonHistory(uint8_t history)
+{
+    static const uint8_t letter_k[] = {0x11U, 0x12U, 0x14U, 0x18U, 0x14U, 0x12U, 0x11U};
+    static const uint8_t letter_e[] = {0x1FU, 0x10U, 0x10U, 0x1EU, 0x10U, 0x10U, 0x1FU};
+    static const uint8_t letter_y[] = {0x11U, 0x11U, 0x0AU, 0x04U, 0x04U, 0x04U, 0x04U};
+    const uint8_t *const glyphs[] = {
+        letter_k, letter_e, letter_y, blank,
+        digits[(history >> 2) & 1U], digits[(history >> 1) & 1U], digits[history & 1U]
+    };
+    LCD_DrawGlyphs(6U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
 }
 
 void LCD_Show(void)

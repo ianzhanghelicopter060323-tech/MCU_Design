@@ -264,32 +264,10 @@ static void TestRamImage(void)
     UART_H1_SendString("RAM image: readback OK\r\n");
 }
 
-static void StartBatteryRefreshTimer(void)
-{
-    RCC_ClocksTypeDef clocks;
-    TIM_TimeBaseInitTypeDef timer;
-    uint32_t timer_clock;
-
-    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);
-    RCC_GetClocksFreq(&clocks);
-    timer_clock = clocks.PCLK1_Frequency;
-    if (clocks.PCLK1_Frequency != clocks.HCLK_Frequency)
-    {
-        timer_clock *= 2U;
-    }
-
-    // TIM2 每 500 ms 置位更新标志，主循环查询时仍可处理串口。
-    TIM_TimeBaseStructInit(&timer);
-    timer.TIM_Prescaler = (uint16_t)(timer_clock / 10000U - 1U);
-    timer.TIM_Period = 5000U - 1U;
-    TIM_TimeBaseInit(TIM2, &timer);
-    TIM_ClearFlag(TIM2, TIM_FLAG_Update);
-    TIM_Cmd(TIM2, ENABLE);
-}
-
 int main(void)
 {
     uint8_t rx_data;
+    uint8_t button_history;
 
     // 先输出测试文本，便于单独排查 H1 的发送链路。
     UART_H1_Init(115200U);
@@ -298,7 +276,6 @@ int main(void)
     Delay_Init();
     ADC_BatteryInit();
     Beep_Init();
-    Telegraph_Init();
 
     // SPI2 启动时，屏幕和 SRAM 的片选由板上电阻保持高电平。
     Flash_Init();
@@ -307,16 +284,17 @@ int main(void)
     LCD_Init();
     TestRamImage();
     LCD_ShowBatteryVoltage(ADC_BatteryReadMillivolts());
-    StartBatteryRefreshTimer();
+    LCD_ShowButtonHistory(0U);
+    Telegraph_Init();
 
     UART_STM2ESP_Init();
     UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");
 
     while (1)
     {
-        if (TIM_GetFlagStatus(TIM2, TIM_FLAG_Update) != RESET)
+        if (Telegraph_TryReadHistory(&button_history))
         {
-            TIM_ClearFlag(TIM2, TIM_FLAG_Update);
+            LCD_ShowButtonHistory(button_history);
             LCD_ShowBatteryVoltage(ADC_BatteryReadMillivolts());
         }
 
