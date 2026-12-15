@@ -393,12 +393,17 @@ esp_err_t Bluetooth_send(uint8_t ascii)
 {
     uint8_t keys[8] = {0};
     bool uppercase = ascii >= 'A' && ascii <= 'Z';
+    bool lowercase = ascii >= 'a' && ascii <= 'z';
     if (uppercase) {
         keys[2] = ascii - 'A' + 0x04;
-    } else if (ascii >= 'a' && ascii <= 'z') {
+    } else if (lowercase) {
         keys[2] = ascii - 'a' + 0x04;
     } else if (ascii == ' ') {
         keys[2] = 0x2c;
+    } else if (ascii == '0') {
+        keys[2] = 0x27;
+    } else if (ascii == '1') {
+        keys[2] = 0x1e;
     } else {
         return ESP_ERR_INVALID_ARG;
     }
@@ -412,7 +417,7 @@ esp_err_t Bluetooth_send(uint8_t ascii)
     if (!ready) {
         return ESP_ERR_INVALID_STATE;
     }
-    if (ascii != ' ' && uppercase != caps_lock) {
+    if ((uppercase || lowercase) && uppercase != caps_lock) {
         keys[0] = 0x02; // 左 Shift
     }
 

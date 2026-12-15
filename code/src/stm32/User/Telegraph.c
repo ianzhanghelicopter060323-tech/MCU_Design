@@ -1,9 +1,21 @@
 #include "Telegraph.h"
 #include "stm32f10x.h"
 
+enum
+{
+    TELEGRAPH_TICK_MS = 10,
+    TELEGRAPH_DEBOUNCE_TICKS = 3,
+    TELEGRAPH_HISTORY_TICKS = 500 / TELEGRAPH_TICK_MS
+};
+
 static volatile uint8_t press_history;
 static volatile bool history_ready;
-static volatile bool pressed_in_period;
+static volatile uint8_t debounce_ticks;
+static uint8_t history_ticks;
+static bool stable_pressed;
+static bool pressed_in_period;
+static volatile uint32_t button_changes;
+static uint32_t reported_changes;
 
 void Telegraph_Init(void)
 {
@@ -25,7 +37,7 @@ void Telegraph_Init(void)
     EXTI_ClearITPendingBit(EXTI_Line0);
     exti.EXTI_Line = EXTI_Line0;
     exti.EXTI_Mode = EXTI_Mode_Interrupt;
-    exti.EXTI_Trigger = EXTI_Trigger_Falling;
+    exti.EXTI_Trigger = EXTI_Trigger_Rising_Falling;
     exti.EXTI_LineCmd = ENABLE;
     EXTI_Init(&exti);
 
@@ -39,18 +51,32 @@ void Telegraph_Init(void)
 
     TIM_TimeBaseStructInit(&timer);
     timer.TIM_Prescaler = (uint16_t)(timer_clock / 10000U - 1U);
-    timer.TIM_Period = 5000U - 1U;
+    timer.TIM_Period = 10U * TELEGRAPH_TICK_MS - 1U;
     TIM_TimeBaseInit(TIM2, &timer);
     TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
     TIM_ITConfig(TIM2, TIM_IT_Update, ENABLE);
 
-    pressed_in_period = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == Bit_RESET;
+    // 初始状态视为松开。上电时已按住也会产生一个稳定的按下事件。
+    debounce_ticks = TELEGRAPH_DEBOUNCE_TICKS;
     // 两个中断同优先级，更新按键记录时不会互相抢占。
     NVIC_SetPriority(EXTI0_IRQn, 1U);
     NVIC_SetPriority(TIM2_IRQn, 1U);
     NVIC_EnableIRQ(EXTI0_IRQn);
     NVIC_EnableIRQ(TIM2_IRQn);
     TIM_Cmd(TIM2, ENABLE);
+}
+
+bool Telegraph_TryReadButtonEvent(uint8_t *pressed)
+{
+    if (reported_changes == button_changes)
+    {
+        return false;
+    }
+
+    // 稳定状态从松开开始交替变化。用计数依次补发主循环忙时积累的事件。
+    ++reported_changes;
+    *pressed = (uint8_t)(reported_changes & 1U);
+    return true;
 }
 
 bool Telegraph_TryReadHistory(uint8_t *history)
@@ -69,7 +95,7 @@ void EXTI0_IRQHandler(void)
     if (EXTI_GetITStatus(EXTI_Line0) != RESET)
     {
         EXTI_ClearITPendingBit(EXTI_Line0);
-        pressed_in_period = true;
+        debounce_ticks = TELEGRAPH_DEBOUNCE_TICKS;
     }
 }
 
@@ -78,9 +104,24 @@ void TIM2_IRQHandler(void)
     if (TIM_GetITStatus(TIM2, TIM_IT_Update) != RESET)
     {
         TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
-        bool held = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == Bit_RESET;
-        press_history = (uint8_t)(((press_history << 1) | (pressed_in_period || held)) & 0x07U);
-        pressed_in_period = held;
-        history_ready = true;
+
+        if (debounce_ticks != 0U && --debounce_ticks == 0U)
+        {
+            bool pressed = GPIO_ReadInputDataBit(GPIOA, GPIO_Pin_0) == Bit_RESET;
+            if (pressed != stable_pressed)
+            {
+                stable_pressed = pressed;
+                pressed_in_period = pressed_in_period || pressed;
+                ++button_changes;
+            }
+        }
+
+        if (++history_ticks == TELEGRAPH_HISTORY_TICKS)
+        {
+            history_ticks = 0U;
+            press_history = (uint8_t)(((press_history << 1) | pressed_in_period) & 0x07U);
+            pressed_in_period = stable_pressed;
+            history_ready = true;
+        }
     }
 }

@@ -268,6 +268,7 @@ int main(void)
 {
     uint8_t rx_data;
     uint8_t button_history;
+    uint8_t button_pressed;
 
     // 先输出测试文本，便于单独排查 H1 的发送链路。
     UART_H1_Init(115200U);
@@ -276,6 +277,8 @@ int main(void)
     Delay_Init();
     ADC_BatteryInit();
     Beep_Init();
+    UART_STM2ESP_Init();
+    Telegraph_Init();
 
     // SPI2 启动时，屏幕和 SRAM 的片选由板上电阻保持高电平。
     Flash_Init();
@@ -285,13 +288,16 @@ int main(void)
     TestRamImage();
     LCD_ShowBatteryVoltage(ADC_BatteryReadMillivolts());
     LCD_ShowButtonHistory(0U);
-    Telegraph_Init();
-
-    UART_STM2ESP_Init();
-    UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");
+    UART_H1_SendString("Key events are sent to ESP32. Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");
 
     while (1)
     {
+        while (Telegraph_TryReadButtonEvent(&button_pressed))
+        {
+            const uint8_t digit = (uint8_t)('0' + button_pressed);
+            UART_STM2ESP_Send(&digit, 1U);
+        }
+
         if (Telegraph_TryReadHistory(&button_history))
         {
             LCD_ShowButtonHistory(button_history);
