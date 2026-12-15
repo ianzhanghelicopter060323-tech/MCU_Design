@@ -6,6 +6,7 @@
 #include "Telegraph.h"
 #include "UART.h"
 #include "delay.h"
+#include "../Static/lcd_test_photo_rgb565.h"
 #include <string.h>
 
 static const uint32_t flash_text_address = FLASH_CAPACITY_BYTES - FLASH_SECTOR_SIZE_BYTES + 252U;
@@ -229,6 +230,39 @@ static void TestRamText(void)
     UART_H1_SendString("\r\n");
 }
 
+static void TestRamImage(void)
+{
+    // 从 0x0C000 开始写入，测试跨越 64 KiB 地址边界的连续读写。
+    const uint32_t address = 0x0C000U;
+    uint8_t row_pixels[2U * LCD_TEST_PHOTO_WIDTH];
+
+    if (RAM_Write(address, lcd_test_photo_rgb565, sizeof(lcd_test_photo_rgb565)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM image: write failed\r\n");
+        return;
+    }
+
+    for (uint16_t row = 0U; row < LCD_TEST_PHOTO_HEIGHT; ++row)
+    {
+        uint32_t offset = (uint32_t)row * sizeof(row_pixels);
+        if (RAM_Read(address + offset, row_pixels, sizeof(row_pixels)) != SUCCESS)
+        {
+            UART_H1_SendString("RAM image: read failed\r\n");
+            return;
+        }
+        if (memcmp(row_pixels, lcd_test_photo_rgb565 + offset, sizeof(row_pixels)) != 0)
+        {
+            UART_H1_SendString("RAM image: readback mismatch\r\n");
+            return;
+        }
+
+        // RAM_Read 返回时已释放 SRAM 片选，再用同一条 SPI2 总线发送这一行。
+        LCD_Send(0U, row, LCD_TEST_PHOTO_WIDTH, 1U, row_pixels, sizeof(row_pixels));
+    }
+
+    UART_H1_SendString("RAM image: readback OK\r\n");
+}
+
 int main(void)
 {
     uint8_t rx_data;
@@ -241,11 +275,12 @@ int main(void)
     Beep_Init();
     Telegraph_Init();
 
-    // Flash 和屏幕保持未选中。SRAM 先由板上电阻上拉，SPI2 启动后再设置模式。
+    // SPI2 启动时，屏幕和 SRAM 的片选由板上电阻保持高电平。
     Flash_Init();
-    LCD_Init();
     SPI2_Init();
     RAM_Init();
+    LCD_Init();
+    TestRamImage();
 
     UART_STM2ESP_Init();
     UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");

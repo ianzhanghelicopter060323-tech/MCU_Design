@@ -1,9 +1,10 @@
 .\objects\lcd.o: User\LCD.c
 .\objects\lcd.o: User\LCD.h
+.\objects\lcd.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\lcd.o: User\SPI.h
 .\objects\lcd.o: .\Library\delay.h
 .\objects\lcd.o: .\Start\stm32f10x.h
 .\objects\lcd.o: .\Start\core_cm3.h
-.\objects\lcd.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
 .\objects\lcd.o: .\Start\system_stm32f10x.h
 .\objects\lcd.o: .\User\stm32f10x_conf.h
 .\objects\lcd.o: .\Library\stm32f10x_adc.h

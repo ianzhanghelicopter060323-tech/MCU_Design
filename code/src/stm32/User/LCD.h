@@ -1,7 +1,17 @@
 #ifndef LCD_H
 #define LCD_H
 
-// 初始化控制引脚并复位屏幕，调用前先执行 Delay_Init()。
+#include <stdint.h>
+
+// 初始化控制引脚和 ST7735，调用前先执行 Delay_Init() 和 SPI2_Init()。
 void LCD_Init(void);
+
+// LCD_Init() 完成后，通过 SPI2 显示测试文字。
+void LCD_Show(void);
+
+// LCD_Init() 后写入矩形像素。RGB565 按行排列，高字节在前。
+// 窗口越界或数据长度与窗口不匹配时直接返回。
+void LCD_Send(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
+              const uint8_t *pixels, uint32_t length);
 
 #endif
