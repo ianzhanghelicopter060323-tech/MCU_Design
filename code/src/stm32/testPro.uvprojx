@@ -670,6 +670,16 @@
               <FilePath>.\User\main.c</FilePath>
             </File>
             <File>
+              <FileName>ADC.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\User\ADC.c</FilePath>
+            </File>
+            <File>
+              <FileName>ADC.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\User\ADC.h</FilePath>
+            </File>
+            <File>
               <FileName>Beep.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\User\Beep.c</FilePath>

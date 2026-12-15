@@ -121,6 +121,60 @@ void LCD_Send(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
     LCD_Command(0x29U, 0, 0U);
 }
 
+void LCD_ShowBatteryVoltage(uint16_t millivolts)
+{
+    static const uint8_t digits[][7] = {
+        {0x0EU, 0x11U, 0x13U, 0x15U, 0x19U, 0x11U, 0x0EU}, // 0
+        {0x04U, 0x0CU, 0x04U, 0x04U, 0x04U, 0x04U, 0x0EU}, // 1
+        {0x0EU, 0x11U, 0x01U, 0x02U, 0x04U, 0x08U, 0x1FU}, // 2
+        {0x1EU, 0x01U, 0x01U, 0x0EU, 0x01U, 0x01U, 0x1EU}, // 3
+        {0x02U, 0x06U, 0x0AU, 0x12U, 0x1FU, 0x02U, 0x02U}, // 4
+        {0x1FU, 0x10U, 0x10U, 0x1EU, 0x01U, 0x01U, 0x1EU}, // 5
+        {0x0EU, 0x10U, 0x10U, 0x1EU, 0x11U, 0x11U, 0x0EU}, // 6
+        {0x1FU, 0x01U, 0x02U, 0x04U, 0x08U, 0x08U, 0x08U}, // 7
+        {0x0EU, 0x11U, 0x11U, 0x0EU, 0x11U, 0x11U, 0x0EU}, // 8
+        {0x0EU, 0x11U, 0x11U, 0x0FU, 0x01U, 0x01U, 0x0EU}  // 9
+    };
+    static const uint8_t blank[7] = {0U};
+    static const uint8_t point[] = {0U, 0U, 0U, 0U, 0U, 0x0CU, 0x0CU};
+    static const uint8_t unit_v[] = {0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0AU, 0x04U};
+    const uint16_t centivolts = (millivolts + 5U) / 10U;
+    const uint8_t *const glyphs[] = {
+        centivolts >= 1000U ? digits[centivolts / 1000U] : blank,
+        digits[centivolts / 100U % 10U], point,
+        digits[centivolts / 10U % 10U], digits[centivolts % 10U], unit_v
+    };
+    enum
+    {
+        SCALE = 2,
+        CELL_WIDTH = 6,
+        GLYPH_HEIGHT = sizeof(point),
+        PADDING = 4,
+        TEXT_WIDTH = sizeof(glyphs) / sizeof(glyphs[0]) * CELL_WIDTH * SCALE
+    };
+
+    LCD_BeginPixels((LCD_WIDTH - TEXT_WIDTH - 2U * PADDING) / 2U, 132U,
+                    TEXT_WIDTH + 2U * PADDING, GLYPH_HEIGHT * SCALE + 2U * PADDING);
+    for (uint16_t y = 0U; y < GLYPH_HEIGHT * SCALE + 2U * PADDING; ++y)
+    {
+        for (uint16_t x = 0U; x < TEXT_WIDTH + 2U * PADDING; ++x)
+        {
+            uint8_t pixel = 0U;
+            if (x >= PADDING && x < PADDING + TEXT_WIDTH &&
+                y >= PADDING && y < PADDING + GLYPH_HEIGHT * SCALE)
+            {
+                uint16_t column = (x - PADDING) / SCALE;
+                uint8_t bits = glyphs[column / CELL_WIDTH][(y - PADDING) / SCALE];
+                pixel = (bits & (0x10U >> (column % CELL_WIDTH))) ? 0xFFU : 0U;
+            }
+            SPI2_SendByte(pixel);
+            SPI2_SendByte(pixel);
+        }
+    }
+    GPIO_SetBits(GPIOB, LCD_CS);
+    LCD_Command(0x29U, 0, 0U);
+}
+
 void LCD_Show(void)
 {
     // “SPI TEST”的 5×7 点阵，按字符、从上到下排列。

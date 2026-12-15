@@ -1,3 +1,4 @@
+#include "ADC.h"
 #include "Beep.h"
 #include "Flash.h"
 #include "LCD.h"
@@ -263,6 +264,29 @@ static void TestRamImage(void)
     UART_H1_SendString("RAM image: readback OK\r\n");
 }
 
+static void StartBatteryRefreshTimer(void)
+{
+    RCC_ClocksTypeDef clocks;
+    TIM_TimeBaseInitTypeDef timer;
+    uint32_t timer_clock;
+
+    RCC_APB1PeriphClockCmd(RCC_APB1Periph_TIM2, ENABLE);
+    RCC_GetClocksFreq(&clocks);
+    timer_clock = clocks.PCLK1_Frequency;
+    if (clocks.PCLK1_Frequency != clocks.HCLK_Frequency)
+    {
+        timer_clock *= 2U;
+    }
+
+    // TIM2 每 500 ms 置位更新标志，主循环查询时仍可处理串口。
+    TIM_TimeBaseStructInit(&timer);
+    timer.TIM_Prescaler = (uint16_t)(timer_clock / 10000U - 1U);
+    timer.TIM_Period = 5000U - 1U;
+    TIM_TimeBaseInit(TIM2, &timer);
+    TIM_ClearFlag(TIM2, TIM_FLAG_Update);
+    TIM_Cmd(TIM2, ENABLE);
+}
+
 int main(void)
 {
     uint8_t rx_data;
@@ -272,6 +296,7 @@ int main(void)
     UART_H1_TestOutput();
 
     Delay_Init();
+    ADC_BatteryInit();
     Beep_Init();
     Telegraph_Init();
 
@@ -281,14 +306,19 @@ int main(void)
     RAM_Init();
     LCD_Init();
     TestRamImage();
+    LCD_ShowBatteryVoltage(ADC_BatteryReadMillivolts());
+    StartBatteryRefreshTimer();
 
     UART_STM2ESP_Init();
     UART_H1_SendString("Send F for Flash diagnostics, T for Flash text, R for RAM text, E for ESP32 keyboard.\r\n");
 
     while (1)
     {
-		// Beep_Short();
-		// delay_ms(1000);
+        if (TIM_GetFlagStatus(TIM2, TIM_FLAG_Update) != RESET)
+        {
+            TIM_ClearFlag(TIM2, TIM_FLAG_Update);
+            LCD_ShowBatteryVoltage(ADC_BatteryReadMillivolts());
+        }
 
         while (UART_STM2ESP_TryReceiveByte(&rx_data) == SUCCESS)
         {

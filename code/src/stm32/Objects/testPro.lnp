@@ -27,6 +27,7 @@
 ".\objects\stm32f10x_wwdg.o"
 ".\objects\delay.o"
 ".\objects\main.o"
+".\objects\adc.o"
 ".\objects\beep.o"
 ".\objects\lcd.o"
 ".\objects\spi.o"
