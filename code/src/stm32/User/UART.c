@@ -104,3 +104,35 @@ void UART_H1_TestOutput(void)
 {
     UART_H1_SendString("USART1 H1 TX test\r\n");
 }
+
+void UART_H1_PrintHexLine(const char *label, const uint8_t *data, uint32_t length)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    UART_H1_SendString(label);
+    for (uint32_t i = 0U; i < length; ++i)
+    {
+        UART_H1_SendByte(' ');
+        UART_H1_SendByte((uint8_t)digits[data[i] >> 4]);
+        UART_H1_SendByte((uint8_t)digits[data[i] & 0x0FU]);
+    }
+    UART_H1_SendString("\r\n");
+}
+
+void UART_TestEcho(void)
+{
+    uint8_t data;
+    if (UART_H1_TryReceiveByte(&data) == SUCCESS)
+    {
+        UART_H1_SendByte(data);
+    }
+}
+
+void UART_TestESP32(void)
+{
+    uint8_t data;
+    if (UART_STM2ESP_TryReceiveByte(&data) == SUCCESS)
+    {
+        UART_H1_SendByte(data);
+    }
+}

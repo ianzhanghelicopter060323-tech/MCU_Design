@@ -322,7 +322,7 @@ static void host_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
-esp_err_t Bluetooth_init(void (*connection_changed)(bool connected))
+esp_err_t Bluetooth_Init(void (*connection_changed)(bool connected))
 {
     if (led_queue != NULL) {
         return ESP_ERR_INVALID_STATE;
@@ -389,7 +389,7 @@ static int notify_keys(uint16_t handle, const uint8_t keys[8])
     return ble_gatts_notify_custom(handle, input_handle, packet);
 }
 
-esp_err_t Bluetooth_send(uint8_t ascii)
+esp_err_t Bluetooth_Send(uint8_t ascii)
 {
     uint8_t keys[8] = {0};
     bool uppercase = ascii >= 'A' && ascii <= 'Z';
@@ -452,8 +452,20 @@ esp_err_t Bluetooth_send(uint8_t ascii)
     return ESP_FAIL;
 }
 
-bool Bluetooth_recieve(uint8_t *leds, TickType_t timeout)
+bool Bluetooth_Receive(uint8_t *leds, TickType_t timeout)
 {
     return leds != NULL && led_queue != NULL &&
            xQueueReceive(led_queue, leds, timeout) == pdTRUE;
+}
+
+esp_err_t Bluetooth_TestKeyboard(void)
+{
+    static const uint8_t text[] = "SOS sos 01";
+    for (size_t i = 0; i < sizeof(text) - 1; ++i) {
+        esp_err_t err = Bluetooth_Send(text[i]);
+        if (err != ESP_OK) {
+            return err;
+        }
+    }
+    return ESP_OK;
 }

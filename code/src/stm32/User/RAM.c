@@ -1,6 +1,9 @@
 #include "RAM.h"
+#include "LCD.h"
 #include "SPI.h"
+#include "UART.h"
 #include <stddef.h>
+#include <string.h>
 
 #define RAM_CS_PIN         GPIO_Pin_9
 #define RAM_CMD_WRITE_MODE 0x01U
@@ -79,4 +82,73 @@ ErrorStatus RAM_Write(uint32_t address, const uint8_t *data, uint32_t length)
     }
 
     return SUCCESS;
+}
+
+void RAM_TestText(void)
+{
+    // 在 SRAM 尾部跨过 32 字节页边界，验证连续读写。
+    const uint32_t address = RAM_CAPACITY_BYTES - 36U;
+    static const uint8_t text[] = "Hello RAM";
+    uint8_t readback[sizeof(text)];
+
+    UART_H1_SendString("RAM write: ");
+    UART_H1_SendString((const char *)text);
+    UART_H1_SendString("\r\n");
+
+    if (RAM_Write(address, text, sizeof(text)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM: write failed\r\n");
+        return;
+    }
+
+    if (RAM_Read(address, readback, sizeof(readback)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM: readback failed\r\n");
+        return;
+    }
+
+    // 先校验完整文本和结束符，再按字符串输出。
+    if (memcmp(readback, text, sizeof(text)) != 0)
+    {
+        UART_H1_PrintHexLine("RAM readback mismatch:", readback, sizeof(readback));
+        return;
+    }
+
+    UART_H1_SendString("RAM read: ");
+    UART_H1_SendString((const char *)readback);
+    UART_H1_SendString("\r\n");
+}
+
+void RAM_TestImage(void)
+{
+    // 从 0x0C000 开始写入，测试跨越 64 KiB 地址边界的连续读写。
+    const uint32_t address = 0x0C000U;
+    const uint8_t *background = LCD_GetBackgroundPixels();
+    uint8_t row_pixels[2U * LCD_WIDTH];
+
+    if (RAM_Write(address, background, LCD_HEIGHT * sizeof(row_pixels)) != SUCCESS)
+    {
+        UART_H1_SendString("RAM image: write failed\r\n");
+        return;
+    }
+
+    for (uint16_t row = 0U; row < LCD_HEIGHT; ++row)
+    {
+        uint32_t offset = (uint32_t)row * sizeof(row_pixels);
+        if (RAM_Read(address + offset, row_pixels, sizeof(row_pixels)) != SUCCESS)
+        {
+            UART_H1_SendString("RAM image: read failed\r\n");
+            return;
+        }
+        if (memcmp(row_pixels, background + offset, sizeof(row_pixels)) != 0)
+        {
+            UART_H1_SendString("RAM image: readback mismatch\r\n");
+            return;
+        }
+
+        // RAM_Read 返回时已释放 SRAM 片选，再用同一条 SPI2 总线发送这一行。
+        LCD_Send(0U, row, LCD_WIDTH, 1U, row_pixels, sizeof(row_pixels));
+    }
+
+    UART_H1_SendString("RAM image: readback OK\r\n");
 }

@@ -34,3 +34,28 @@ int UART_ESP2STM_Receive(uint8_t *data, size_t capacity, TickType_t timeout)
 {
     return uart_read_bytes(esp2stm_uart, data, capacity, timeout);
 }
+
+esp_err_t UART_TestEcho(void)
+{
+    uint8_t bytes[32];
+    int length = UART_ESP2STM_Receive(bytes, sizeof(bytes), pdMS_TO_TICKS(20));
+    if (length < 0) {
+        return ESP_FAIL;
+    }
+    if (length > 0 && UART_ESP2STM_Send(bytes, length) != length) {
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+#ifdef CONFIG_TELEGRAPH_UART0_TEST
+esp_err_t UART_TestConsoleInit(void)
+{
+    return uart_driver_install(UART_NUM_0, 256, 0, 0, NULL, 0);
+}
+
+int UART_TestConsole(uint8_t *data, size_t capacity)
+{
+    return uart_read_bytes(UART_NUM_0, data, capacity, 0);
+}
+#endif

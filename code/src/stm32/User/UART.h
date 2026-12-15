@@ -22,4 +22,11 @@ void UART_H1_TestOutput(void);
 // 轮询接收。收到有效字节时返回 SUCCESS，其余情况保持 data 不变。
 ErrorStatus UART_H1_TryReceiveByte(uint8_t *data);
 
+// H1 初始化后调用。输出标签、以空格分隔的十六进制字节和换行。
+void UART_H1_PrintHexLine(const char *label, const uint8_t *data, uint32_t length);
+
+// 初始化对应串口后在主循环调用。无输入时立即返回，每次最多处理一个字节。
+void UART_TestEcho(void);
+void UART_TestESP32(void);
+
 #endif

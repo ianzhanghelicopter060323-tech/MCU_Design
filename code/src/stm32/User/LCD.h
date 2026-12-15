@@ -3,6 +3,8 @@
 
 #include <stdint.h>
 
+enum { LCD_WIDTH = 128, LCD_HEIGHT = 160 };
+
 // 初始化控制引脚和 ST7735，调用前先执行 Delay_Init() 和 SPI2_Init()。
 void LCD_Init(void);
 
@@ -19,5 +21,12 @@ void LCD_ShowButtonHistory(uint8_t history);
 // 窗口越界或数据长度与窗口不匹配时直接返回。
 void LCD_Send(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
               const uint8_t *pixels, uint32_t length);
+
+// 返回片内 Flash 中的 LCD_WIDTH × LCD_HEIGHT 个 RGB565 像素，高字节在前。
+const uint8_t *LCD_GetBackgroundPixels(void);
+
+// 初始化 LCD 后调用，分别绘制整屏背景和 SPI TEST 测试文字。
+void LCD_ShowBackground(void);
+void LCD_TestText(void);
 
 #endif

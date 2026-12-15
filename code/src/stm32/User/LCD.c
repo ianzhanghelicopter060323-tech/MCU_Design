@@ -2,11 +2,10 @@
 #include "SPI.h"
 #include "delay.h"
 #include "stm32f10x.h"
+#include "../Static/lcd_test_photo_rgb565.h"
 
 enum
 {
-    LCD_WIDTH = 128,
-    LCD_HEIGHT = 160,
     // ST7735 模组的可视区起点随面板版本而异。
     LCD_X_OFFSET = 0,
     LCD_Y_OFFSET = 0,
@@ -193,7 +192,18 @@ void LCD_ShowButtonHistory(uint8_t history)
     LCD_DrawGlyphs(6U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
 }
 
-void LCD_Show(void)
+const uint8_t *LCD_GetBackgroundPixels(void)
+{
+    return lcd_test_photo_rgb565;
+}
+
+void LCD_ShowBackground(void)
+{
+    LCD_Send(0U, 0U, LCD_WIDTH, LCD_HEIGHT, lcd_test_photo_rgb565,
+             sizeof(lcd_test_photo_rgb565));
+}
+
+void LCD_TestText(void)
 {
     // “SPI TEST”的 5×7 点阵，按字符、从上到下排列。
     static const uint8_t glyphs[][7] = {
@@ -248,4 +258,9 @@ void LCD_Show(void)
     }
     GPIO_SetBits(GPIOB, LCD_CS);
     LCD_Command(0x29U, 0, 0U); // 显存写完后点亮显示
+}
+
+void LCD_Show(void)
+{
+    LCD_TestText();
 }

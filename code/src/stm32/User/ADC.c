@@ -1,4 +1,6 @@
 #include "ADC.h"
+#include "UART.h"
+#include <stdio.h>
 #include "delay.h"
 #include "stm32f10x.h"
 
@@ -60,4 +62,12 @@ uint16_t ADC_BatteryReadMillivolts(void)
 
     return (uint16_t)((sum * BATTERY_ADC_REFERENCE_MV * BATTERY_DIVIDER_GAIN +
                        denominator / 2U) / denominator);
+}
+
+void ADC_TestVoltage(void)
+{
+    char line[32];
+    (void)snprintf(line, sizeof(line), "Battery: %u mV\r\n",
+                   (unsigned int)ADC_BatteryReadMillivolts());
+    UART_H1_SendString(line);
 }

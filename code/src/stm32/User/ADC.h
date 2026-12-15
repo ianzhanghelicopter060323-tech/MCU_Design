@@ -12,4 +12,7 @@ uint16_t ADC_BatteryReadRaw(void);
 // 对多次采样取平均，返回分压前的 VIN，单位为 mV。
 uint16_t ADC_BatteryReadMillivolts(void);
 
+// ADC 和 H1 初始化后调用，采样并输出毫伏值。
+void ADC_TestVoltage(void);
+
 #endif

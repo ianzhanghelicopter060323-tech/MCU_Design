@@ -1,4 +1,6 @@
 #include "Telegraph.h"
+#include "LCD.h"
+#include "UART.h"
 #include "stm32f10x.h"
 
 enum
@@ -10,6 +12,7 @@ enum
 
 static volatile uint8_t press_history;
 static volatile bool history_ready;
+static volatile bool refresh_ready;
 static volatile uint8_t debounce_ticks;
 static uint8_t history_ticks;
 static bool stable_pressed;
@@ -90,6 +93,16 @@ bool Telegraph_TryReadHistory(uint8_t *history)
     return ready;
 }
 
+bool Telegraph_TryTakeRefreshTick(void)
+{
+    uint32_t interrupt_mask = __get_PRIMASK();
+    __disable_irq();
+    bool ready = refresh_ready;
+    refresh_ready = false;
+    __set_PRIMASK(interrupt_mask);
+    return ready;
+}
+
 void EXTI0_IRQHandler(void)
 {
     if (EXTI_GetITStatus(EXTI_Line0) != RESET)
@@ -122,6 +135,26 @@ void TIM2_IRQHandler(void)
             press_history = (uint8_t)(((press_history << 1) | pressed_in_period) & 0x07U);
             pressed_in_period = stable_pressed;
             history_ready = true;
+            refresh_ready = true;
         }
+    }
+}
+
+void Telegraph_TestHistory(void)
+{
+    uint8_t history;
+    if (Telegraph_TryReadHistory(&history))
+    {
+        LCD_ShowButtonHistory(history);
+    }
+}
+
+void Telegraph_TestBluetooth(void)
+{
+    uint8_t pressed;
+    while (Telegraph_TryReadButtonEvent(&pressed))
+    {
+        const uint8_t digit = (uint8_t)('0' + pressed);
+        UART_STM2ESP_Send(&digit, 1U);
     }
 }

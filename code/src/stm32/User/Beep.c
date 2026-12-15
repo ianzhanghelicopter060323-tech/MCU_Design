@@ -23,3 +23,8 @@ void Beep_Short(void)
     delay_ms(200U);
     GPIO_ResetBits(GPIOA, GPIO_Pin_6);
 }
+
+void Beep_Test(void)
+{
+    Beep_Short();
+}

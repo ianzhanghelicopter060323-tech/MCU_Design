@@ -31,3 +31,4 @@
 .\objects\lcd.o: .\Library\stm32f10x_usart.h
 .\objects\lcd.o: .\Library\stm32f10x_wwdg.h
 .\objects\lcd.o: .\Library\misc.h
+.\objects\lcd.o: User\../Static/lcd_test_photo_rgb565.h

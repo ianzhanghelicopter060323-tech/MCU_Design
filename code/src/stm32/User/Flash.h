@@ -26,4 +26,13 @@ ErrorStatus Flash_Write(uint32_t address, const uint8_t *data, uint32_t length);
 // 擦除一个 4 KiB 扇区，address 必须是扇区首地址。
 ErrorStatus Flash_EraseSector(uint32_t address);
 
+// 初始化 Flash、SPI2、延时和 H1 后调用。只检查或写入 0x3FF080 处的四个测试字节。
+void Flash_TestPage(void);
+
+// 初始化同上。使用从 0x3FF0FC 开始的跨页区域，已有其它数据时跳过。
+void Flash_TestText(void);
+
+// 初始化 Flash、SPI2、延时与双串口后调用。读取测试文本，等待两秒并发送给 ESP32。
+void Flash_TestSendStoredText(void);
+
 #endif
