@@ -31,6 +31,7 @@
 .\objects\flash.o: .\Library\misc.h
 .\objects\flash.o: User\SPI.h
 .\objects\flash.o: User\UART.h
+.\objects\flash.o: User\BleStatus.h
 .\objects\flash.o: .\Library\delay.h
 .\objects\flash.o: E:\keil\ARM\ARMCC\Bin\..\include\stddef.h
 .\objects\flash.o: E:\keil\ARM\ARMCC\Bin\..\include\string.h

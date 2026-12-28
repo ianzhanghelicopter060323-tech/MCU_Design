@@ -24,7 +24,9 @@ idf.py -p COM4 monitor
 | UART0 下载与日志 | U7 Pin1 TX（GPIO21）、Pin2 RX（GPIO20）、Pin3 GND | 3.3 V TTL，日志 115200 baud |
 | UART1 业务 | GPIO0 RX ← STM32 PA2，GPIO1 TX → STM32 PA3，共地 | 115200 baud，8N1，无流控 |
 
-STM32 可逐字节发送 ASCII 大小写字母、空格、`0` 和 `1`。主机加密连接并订阅 HID 报告后，每个有效字符产生一次按下和释放。其他字节和配对就绪前收到的字符会被丢弃。ESP32 在启动和 BLE 断开时回传 `BLE:0\n`，建立 BLE 链路时回传 `BLE:1\n`，其中 `\n` 为 LF。链路建立后仍需等 Windows 完成配对再发送字符。
+STM32 可逐字节发送 ASCII 大小写字母、空格、数字 0–9、回车（CR，0x0D）和退格（BS，0x08）。主机加密连接并订阅 HID 报告后，每个有效字符产生一次按下和释放。其他字节和配对就绪前收到的字符会被丢弃。ESP32 在启动和 BLE 断开时回传 `BLE:0\n`，建立 BLE 链路时回传 `BLE:1\n`，其中 `\n` 为 LF。链路建立后仍需等 Windows 完成配对再发送字符。
+
+自定义短码 `.-.-` 发送 Enter 并清空 LCD 译文行，`----` 发送 Backspace 并删除末格。若末格是未发送的红色问号，退格仅清除该问号。两者均在松键满 800 ms 后结算，不自动追加空格。
 
 主机写入键盘 LED 报告后，`Bluetooth_Receive()` 可读取最新的状态。报告的位 0、1、2 分别对应 Num Lock、Caps Lock、Scroll Lock。ESP32 根据主机报告的 Caps Lock 状态决定是否为字母附加 Shift。
 
@@ -38,7 +40,7 @@ STM32 可逐字节发送 ASCII 大小写字母、空格、`0` 和 `1`。主机�
 
 ## 电键到电脑测试
 
-在 STM32 的 `main.c` 主循环中临时添加 `Telegraph_TestBluetooth()` 并烧录。电脑连接 **Morse Keyboard** 后，把焦点切到记事本。按下电键时，STM32 经 USART2 发送 `1`，松开时发送 `0`，ESP32 通过蓝牙键盘把这两个字符打出来。每按下再松开一次，记事本应显示一组 `10`。联调结束后移除临时调用。默认固件通过 H1 回显字符并转发 ESP32 连接状态。
+在 STM32 的 `main.c` 主循环中临时将 `ProcessMorse()` 换成 `Telegraph_TestBluetooth()` 并烧录。电脑连接 **Morse Keyboard** 后，把焦点切到记事本。按下电键时，STM32 经 USART2 发送 `1`，松开时发送 `0`，每次按下再松开应显示一组 `10`。联调结束后恢复 `ProcessMorse()`，默认固件会发送译出的字母、数字、空格和控制键。H1 继续回显字符并转发 ESP32 连接状态。
 
 ## UART0 蓝牙测试
 

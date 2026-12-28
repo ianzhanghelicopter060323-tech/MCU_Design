@@ -16,12 +16,21 @@ void Beep_Init(void)
     GPIO_Init(GPIOA, &gpio);
 }
 
+void Beep_Start(void)
+{
+    GPIO_SetBits(GPIOA, GPIO_Pin_6);
+}
+
+void Beep_Stop(void)
+{
+    GPIO_ResetBits(GPIOA, GPIO_Pin_6);
+}
+
 void Beep_Short(void)
 {
-    // PA6 拉高发声，延时结束后拉低恢复静音。
-    GPIO_SetBits(GPIOA, GPIO_Pin_6);
+    Beep_Start();
     delay_ms(200U);
-    GPIO_ResetBits(GPIOA, GPIO_Pin_6);
+    Beep_Stop();
 }
 
 void Beep_Test(void)

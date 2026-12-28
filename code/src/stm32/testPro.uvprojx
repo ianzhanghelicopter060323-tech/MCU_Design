@@ -750,6 +750,21 @@
               <FilePath>.\User\Telegraph.h</FilePath>
             </File>
             <File>
+              <FileName>Morse.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\User\Morse.c</FilePath>
+            </File>
+            <File>
+              <FileName>BleStatus.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\User\BleStatus.h</FilePath>
+            </File>
+            <File>
+              <FileName>Morse.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\User\Morse.h</FilePath>
+            </File>
+            <File>
               <FileName>stm32f10x_conf.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\User\stm32f10x_conf.h</FilePath>

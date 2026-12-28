@@ -29,3 +29,5 @@
 .\objects\uart.o: .\Library\stm32f10x_usart.h
 .\objects\uart.o: .\Library\stm32f10x_wwdg.h
 .\objects\uart.o: .\Library\misc.h
+.\objects\uart.o: User\BleStatus.h
+.\objects\uart.o: E:\keil\ARM\ARMCC\Bin\..\include\string.h

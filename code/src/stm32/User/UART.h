@@ -2,6 +2,9 @@
 #define UART_H
 
 #include "stm32f10x.h"
+#include "BleStatus.h"
+
+BleStatus UART_GetBleStatus(void);
 
 // ESP32 业务串口使用 USART2，固定为 115200 baud、8N1。
 void UART_STM2ESP_Init(void);

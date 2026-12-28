@@ -1,4 +1,5 @@
 #include "Telegraph.h"
+#include "Beep.h"
 #include "LCD.h"
 #include "UART.h"
 #include "stm32f10x.h"
@@ -7,7 +8,8 @@ enum
 {
     TELEGRAPH_TICK_MS = 10,
     TELEGRAPH_DEBOUNCE_TICKS = 3,
-    TELEGRAPH_HISTORY_TICKS = 500 / TELEGRAPH_TICK_MS
+    TELEGRAPH_HISTORY_TICKS = 500 / TELEGRAPH_TICK_MS,
+    TELEGRAPH_QUEUE_SIZE = 65 // 保留一个空位，实际容量为 64。
 };
 
 static volatile uint8_t press_history;
@@ -15,10 +17,16 @@ static volatile bool history_ready;
 static volatile bool refresh_ready;
 static volatile uint8_t debounce_ticks;
 static uint8_t history_ticks;
-static bool stable_pressed;
+static volatile bool stable_pressed;
 static bool pressed_in_period;
 static volatile uint32_t button_changes;
 static uint32_t reported_changes;
+static volatile TelegraphEdge edge_queue[TELEGRAPH_QUEUE_SIZE];
+static volatile uint8_t edge_read;
+static volatile uint8_t edge_write;
+static volatile bool edge_overrun;
+static volatile uint32_t clock_ms;
+static volatile uint32_t stable_since_ms;
 
 void Telegraph_Init(void)
 {
@@ -82,6 +90,35 @@ bool Telegraph_TryReadButtonEvent(uint8_t *pressed)
     return true;
 }
 
+TelegraphReadResult Telegraph_ReadTiming(TelegraphEdge *edge)
+{
+    uint32_t interrupt_mask = __get_PRIMASK();
+    __disable_irq();
+    TelegraphReadResult result;
+    if (edge_overrun)
+    {
+        edge_read = edge_write;
+        edge_overrun = false;
+        edge->time_ms = stable_since_ms;
+        edge->pressed = stable_pressed;
+        result = TELEGRAPH_OVERRUN;
+    }
+    else if (edge_read != edge_write)
+    {
+        *edge = edge_queue[edge_read];
+        edge_read = (edge_read + 1U) % TELEGRAPH_QUEUE_SIZE;
+        result = TELEGRAPH_EDGE;
+    }
+    else
+    {
+        edge->time_ms = clock_ms;
+        edge->pressed = stable_pressed;
+        result = TELEGRAPH_IDLE;
+    }
+    __set_PRIMASK(interrupt_mask);
+    return result;
+}
+
 bool Telegraph_TryReadHistory(uint8_t *history)
 {
     uint32_t interrupt_mask = __get_PRIMASK();
@@ -117,6 +154,7 @@ void TIM2_IRQHandler(void)
     if (TIM_GetITStatus(TIM2, TIM_IT_Update) != RESET)
     {
         TIM_ClearITPendingBit(TIM2, TIM_IT_Update);
+        clock_ms += TELEGRAPH_TICK_MS;
 
         if (debounce_ticks != 0U && --debounce_ticks == 0U)
         {
@@ -124,8 +162,29 @@ void TIM2_IRQHandler(void)
             if (pressed != stable_pressed)
             {
                 stable_pressed = pressed;
+                if (pressed)
+                {
+                    Beep_Start();
+                }
+                else
+                {
+                    Beep_Stop();
+                }
                 pressed_in_period = pressed_in_period || pressed;
                 ++button_changes;
+                stable_since_ms = clock_ms;
+
+                uint8_t next = (edge_write + 1U) % TELEGRAPH_QUEUE_SIZE;
+                if (next == edge_read)
+                {
+                    edge_overrun = true;
+                }
+                else if (!edge_overrun)
+                {
+                    edge_queue[edge_write].time_ms = clock_ms;
+                    edge_queue[edge_write].pressed = pressed;
+                    edge_write = next;
+                }
             }
         }
 

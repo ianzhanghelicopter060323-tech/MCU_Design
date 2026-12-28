@@ -35,6 +35,7 @@
 ".\objects\flash.o"
 ".\objects\ram.o"
 ".\objects\telegraph.o"
+".\objects\morse.o"
 ".\objects\stm32f10x_it.o"
 --strict --scatter ".\Objects\testPro.sct"
 --summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols

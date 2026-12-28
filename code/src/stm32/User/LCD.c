@@ -134,7 +134,11 @@ static const uint8_t digits[][7] = {
 };
 static const uint8_t blank[7] = {0U};
 
-static void LCD_DrawGlyphs(uint16_t top, const uint8_t *const *glyphs, uint16_t count)
+static const uint8_t question[7] = {0x0E, 0x11, 1, 2, 4, 0, 4};
+enum { BLE_WIDTH = 52 };
+
+static void LCD_DrawGlyphs(uint16_t left, uint16_t top, uint16_t width,
+                           uint16_t errors, const uint8_t *const *glyphs, uint16_t count)
 {
     enum
     {
@@ -144,23 +148,26 @@ static void LCD_DrawGlyphs(uint16_t top, const uint8_t *const *glyphs, uint16_t 
         PADDING = 4
     };
     const uint16_t text_width = count * CELL_WIDTH * SCALE;
+    const uint16_t margin = (width - text_width) / 2U;
 
-    LCD_BeginPixels((LCD_WIDTH - text_width - 2U * PADDING) / 2U, top,
-                    text_width + 2U * PADDING, GLYPH_HEIGHT * SCALE + 2U * PADDING);
+    LCD_BeginPixels(left, top, width, GLYPH_HEIGHT * SCALE + 2U * PADDING);
     for (uint16_t y = 0U; y < GLYPH_HEIGHT * SCALE + 2U * PADDING; ++y)
     {
-        for (uint16_t x = 0U; x < text_width + 2U * PADDING; ++x)
+        for (uint16_t x = 0U; x < width; ++x)
         {
-            uint8_t pixel = 0U;
-            if (x >= PADDING && x < PADDING + text_width &&
+            uint16_t pixel = 0U;
+            if (x >= margin && x < margin + text_width &&
                 y >= PADDING && y < PADDING + GLYPH_HEIGHT * SCALE)
             {
-                uint16_t column = (x - PADDING) / SCALE;
+                uint16_t column = (x - margin) / SCALE;
                 uint8_t bits = glyphs[column / CELL_WIDTH][(y - PADDING) / SCALE];
-                pixel = (bits & (0x10U >> (column % CELL_WIDTH))) ? 0xFFU : 0U;
+                if (bits & (0x10U >> (column % CELL_WIDTH)))
+                {
+                    pixel = (errors & (1U << (column / CELL_WIDTH))) ? 0xF800U : 0xFFFFU;
+                }
             }
-            SPI2_SendByte(pixel);
-            SPI2_SendByte(pixel);
+            SPI2_SendByte((uint8_t)(pixel >> 8));
+            SPI2_SendByte((uint8_t)pixel);
         }
     }
     GPIO_SetBits(GPIOB, LCD_CS);
@@ -177,7 +184,8 @@ void LCD_ShowBatteryVoltage(uint16_t millivolts)
         digits[centivolts / 100U % 10U], point,
         digits[centivolts / 10U % 10U], digits[centivolts % 10U], unit_v
     };
-    LCD_DrawGlyphs(132U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
+    LCD_DrawGlyphs(BLE_WIDTH, 132U, LCD_WIDTH - BLE_WIDTH, 0U,
+                   glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
 }
 
 void LCD_ShowButtonHistory(uint8_t history)
@@ -189,7 +197,83 @@ void LCD_ShowButtonHistory(uint8_t history)
         letter_k, letter_e, letter_y, blank,
         digits[(history >> 2) & 1U], digits[(history >> 1) & 1U], digits[history & 1U]
     };
-    LCD_DrawGlyphs(6U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
+    LCD_DrawGlyphs(18U, 6U, 92U, 0U, glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
+}
+
+void LCD_ShowMarks(const char *marks)
+{
+    static const uint8_t dot[7] = {0, 0, 0, 0x0CU, 0x0CU, 0, 0};
+    static const uint8_t dash[7] = {0, 0, 0, 0x1FU, 0x1FU, 0, 0};
+    const uint8_t *glyphs[LCD_WIDTH / 12];
+    uint16_t count = 0;
+    while (count < LCD_WIDTH / 12 && marks[count] != '\0')
+    {
+        glyphs[count] = marks[count] == '.' ? dot : dash;
+        ++count;
+    }
+    LCD_DrawGlyphs(0U, 6U, LCD_WIDTH, 0U, glyphs, count);
+}
+
+static const uint8_t letters[26][7] = {
+    {0x0EU, 0x11U, 0x11U, 0x1FU, 0x11U, 0x11U, 0x11U}, // A
+    {0x1EU, 0x11U, 0x11U, 0x1EU, 0x11U, 0x11U, 0x1EU}, // B
+    {0x0EU, 0x11U, 0x10U, 0x10U, 0x10U, 0x11U, 0x0EU}, // C
+    {0x1EU, 0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x1EU}, // D
+    {0x1FU, 0x10U, 0x10U, 0x1EU, 0x10U, 0x10U, 0x1FU}, // E
+    {0x1FU, 0x10U, 0x10U, 0x1EU, 0x10U, 0x10U, 0x10U}, // F
+    {0x0EU, 0x11U, 0x10U, 0x17U, 0x11U, 0x11U, 0x0FU}, // G
+    {0x11U, 0x11U, 0x11U, 0x1FU, 0x11U, 0x11U, 0x11U}, // H
+    {0x0EU, 0x04U, 0x04U, 0x04U, 0x04U, 0x04U, 0x0EU}, // I
+    {0x07U, 0x02U, 0x02U, 0x02U, 0x12U, 0x12U, 0x0CU}, // J
+    {0x11U, 0x12U, 0x14U, 0x18U, 0x14U, 0x12U, 0x11U}, // K
+    {0x10U, 0x10U, 0x10U, 0x10U, 0x10U, 0x10U, 0x1FU}, // L
+    {0x11U, 0x1BU, 0x15U, 0x15U, 0x11U, 0x11U, 0x11U}, // M
+    {0x11U, 0x19U, 0x15U, 0x13U, 0x11U, 0x11U, 0x11U}, // N
+    {0x0EU, 0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0EU}, // O
+    {0x1EU, 0x11U, 0x11U, 0x1EU, 0x10U, 0x10U, 0x10U}, // P
+    {0x0EU, 0x11U, 0x11U, 0x11U, 0x15U, 0x12U, 0x0DU}, // Q
+    {0x1EU, 0x11U, 0x11U, 0x1EU, 0x14U, 0x12U, 0x11U}, // R
+    {0x0FU, 0x10U, 0x10U, 0x0EU, 0x01U, 0x01U, 0x1EU}, // S
+    {0x1FU, 0x04U, 0x04U, 0x04U, 0x04U, 0x04U, 0x04U}, // T
+    {0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0EU}, // U
+    {0x11U, 0x11U, 0x11U, 0x11U, 0x11U, 0x0AU, 0x04U}, // V
+    {0x11U, 0x11U, 0x11U, 0x15U, 0x15U, 0x15U, 0x0AU}, // W
+    {0x11U, 0x11U, 0x0AU, 0x04U, 0x0AU, 0x11U, 0x11U}, // X
+    {0x11U, 0x11U, 0x0AU, 0x04U, 0x04U, 0x04U, 0x04U}, // Y
+    {0x1FU, 0x01U, 0x02U, 0x04U, 0x08U, 0x10U, 0x1FU}, // Z
+};
+
+void LCD_ShowBle(BleStatus status)
+{
+    const uint8_t *const glyphs[] = {
+        letters['B' - 'A'], letters['L' - 'A'], letters['E' - 'A'],
+        status == BLE_UNKNOWN ? question : digits[status == BLE_CONNECTED]
+    };
+    LCD_DrawGlyphs(0U, 132U, BLE_WIDTH, 0U, glyphs, 4U);
+}
+
+void LCD_ShowText(const char text[LCD_MORSE_TEXT_WIDTH])
+{
+    const uint8_t *glyphs[LCD_MORSE_TEXT_WIDTH];
+    uint16_t errors = 0U;
+    for (uint16_t i = 0; i < LCD_MORSE_TEXT_WIDTH; ++i)
+    {
+        char letter = text[i];
+        if (letter == '?')
+        {
+            glyphs[i] = question;
+            errors |= 1U << i;
+        }
+        else if (letter >= '0' && letter <= '9')
+        {
+            glyphs[i] = digits[letter - '0'];
+        }
+        else
+        {
+            glyphs[i] = letter >= 'A' && letter <= 'Z' ? letters[letter - 'A'] : blank;
+        }
+    }
+    LCD_DrawGlyphs(0U, 30U, LCD_WIDTH, errors, glyphs, LCD_MORSE_TEXT_WIDTH);
 }
 
 const uint8_t *LCD_GetBackgroundPixels(void)

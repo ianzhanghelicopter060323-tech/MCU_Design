@@ -6,6 +6,23 @@
 
 void Telegraph_Init(void);
 
+typedef struct
+{
+    uint32_t time_ms;
+    bool pressed;
+} TelegraphEdge;
+
+typedef enum
+{
+    TELEGRAPH_EDGE,
+    TELEGRAPH_IDLE,
+    TELEGRAPH_OVERRUN
+} TelegraphReadResult;
+
+// EDGE 返回最旧的边沿，IDLE 返回当前时间和稳定状态。
+// OVERRUN 丢弃积压并返回最新稳定边沿，以便译码器重新同步。
+TelegraphReadResult Telegraph_ReadTiming(TelegraphEdge *edge);
+
 // 依次读取消抖后的状态变化，按下为 1，松开为 0。
 bool Telegraph_TryReadButtonEvent(uint8_t *pressed);
 

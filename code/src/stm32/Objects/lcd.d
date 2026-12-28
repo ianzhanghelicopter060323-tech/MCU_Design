@@ -1,6 +1,7 @@
 .\objects\lcd.o: User\LCD.c
 .\objects\lcd.o: User\LCD.h
 .\objects\lcd.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\lcd.o: User\BleStatus.h
 .\objects\lcd.o: User\SPI.h
 .\objects\lcd.o: .\Library\delay.h
 .\objects\lcd.o: .\Start\stm32f10x.h

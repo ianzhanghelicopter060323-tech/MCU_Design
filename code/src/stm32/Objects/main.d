@@ -32,9 +32,12 @@
 .\objects\main.o: .\Library\stm32f10x_wwdg.h
 .\objects\main.o: .\Library\misc.h
 .\objects\main.o: User\LCD.h
+.\objects\main.o: User\BleStatus.h
+.\objects\main.o: User\Morse.h
+.\objects\main.o: E:\keil\ARM\ARMCC\Bin\..\include\stdbool.h
 .\objects\main.o: User\RAM.h
 .\objects\main.o: User\SPI.h
 .\objects\main.o: User\Telegraph.h
-.\objects\main.o: E:\keil\ARM\ARMCC\Bin\..\include\stdbool.h
 .\objects\main.o: User\UART.h
 .\objects\main.o: .\Library\delay.h
+.\objects\main.o: E:\keil\ARM\ARMCC\Bin\..\include\string.h

@@ -30,6 +30,7 @@
 .\objects\ram.o: .\Library\stm32f10x_wwdg.h
 .\objects\ram.o: .\Library\misc.h
 .\objects\ram.o: User\LCD.h
+.\objects\ram.o: User\BleStatus.h
 .\objects\ram.o: User\SPI.h
 .\objects\ram.o: User\UART.h
 .\objects\ram.o: E:\keil\ARM\ARMCC\Bin\..\include\stddef.h

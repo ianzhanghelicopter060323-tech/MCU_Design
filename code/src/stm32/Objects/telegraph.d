@@ -2,7 +2,9 @@
 .\objects\telegraph.o: User\Telegraph.h
 .\objects\telegraph.o: E:\keil\ARM\ARMCC\Bin\..\include\stdbool.h
 .\objects\telegraph.o: E:\keil\ARM\ARMCC\Bin\..\include\stdint.h
+.\objects\telegraph.o: User\Beep.h
 .\objects\telegraph.o: User\LCD.h
+.\objects\telegraph.o: User\BleStatus.h
 .\objects\telegraph.o: User\UART.h
 .\objects\telegraph.o: .\Start\stm32f10x.h
 .\objects\telegraph.o: .\Start\core_cm3.h

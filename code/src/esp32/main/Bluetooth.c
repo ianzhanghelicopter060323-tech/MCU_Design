@@ -398,12 +398,16 @@ esp_err_t Bluetooth_Send(uint8_t ascii)
         keys[2] = ascii - 'A' + 0x04;
     } else if (lowercase) {
         keys[2] = ascii - 'a' + 0x04;
+    } else if (ascii == '\r') {
+        keys[2] = 0x28; // Enter
+    } else if (ascii == '\b') {
+        keys[2] = 0x2a; // Backspace
     } else if (ascii == ' ') {
         keys[2] = 0x2c;
     } else if (ascii == '0') {
         keys[2] = 0x27;
-    } else if (ascii == '1') {
-        keys[2] = 0x1e;
+    } else if (ascii >= '1' && ascii <= '9') {
+        keys[2] = 0x1e + (ascii - '1');
     } else {
         return ESP_ERR_INVALID_ARG;
     }
