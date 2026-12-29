@@ -37,7 +37,7 @@ void Flash_Init(void) {}
 // Decode actual ST7735 windows and big-endian pixel bytes.
 static bool dc;
 static unsigned command, n, x0, x1, y0, y1, windows;
-static uint16_t frame[160][128];
+static uint16_t frame[LCD_HEIGHT][LCD_WIDTH];
 void GPIO_SetBits(int port, int pins) { (void)port; if (pins & GPIO_Pin_10) dc = true; }
 void GPIO_ResetBits(int port, int pins) { (void)port; if (pins & GPIO_Pin_10) dc = false; }
 
@@ -51,11 +51,12 @@ void SPI2_SendByte(uint8_t b)
         n = 0;
         if (b == 0x2C)
         {
-            assert(x0 <= x1 && x1 < 128 && y0 <= y1 && y1 < 160);
+            assert(x0 <= x1 && x1 < LCD_WIDTH && y0 <= y1 && y1 < LCD_HEIGHT);
             ++windows;
         }
         return;
     }
+    if (command == 0x36) assert(b == 0x68);
     if (!(n & 1)) hi = b << 8;
     else
     {
@@ -93,12 +94,25 @@ static void Step(unsigned ms, bool down)
 static void TestDisplay(void)
 {
     Morse_Init(&morse);
+    LCD_Init();
     LCD_ShowBackground();
+    assert(x0==0 && x1==159 && y0==0 && y1==127);
+    // The current grayscale photo must retain white pixels after RGB565 packing.
+    bool has_white = false;
+    for (unsigned y = 0; y < LCD_HEIGHT; ++y)
+        for (unsigned x = 0; x < LCD_WIDTH; ++x)
+        {
+            uint16_t pixel = frame[y][x];
+            assert((pixel >> 11) == ((pixel >> 6) & 31));
+            assert((pixel >> 11) == (pixel & 31));
+            if (pixel == 0xFFFF) has_white = true;
+        }
+    assert(has_white);
     LCD_ShowMarks("");
     LCD_ShowText(recent_text);
     unsigned before = windows;
     Step(0,true); Step(100,false);
-    assert(!strcmp(morse.marks,".") && frame[16][63] == 0xFFFF);
+    assert(!strcmp(morse.marks,".") && frame[16][79] == 0xFFFF);
     Step(100,true); Step(300,false);
     assert(!strcmp(morse.marks,".-") && !tx_count);
     Step(100,true); Step(100,false); Step(MORSE_CHAR_GAP_MS-1,false);
@@ -106,7 +120,7 @@ static void TestDisplay(void)
     Step(1,false);
     assert(!strcmp(tx,"R") && recent_text[0]=='R' && text_length==1);
     for (unsigned y=6;y<28;y++)
-        for (unsigned x=0;x<128;x++) assert(!frame[y][x]);
+        for (unsigned x=0;x<LCD_WIDTH;x++) assert(!frame[y][x]);
     Step(MORSE_WORD_GAP_MS-MORSE_CHAR_GAP_MS,false); Step(5000,false);
     assert(!strcmp(tx,"R ") && text_length==2 && recent_text[1]==' ');
     // 先敲点，停到字母边界前 1 ms 才按下划，跨过原边界仍应合成 A。
@@ -132,11 +146,11 @@ static void TestDisplay(void)
     }
     Step(100,true); Step(100,false); Step(MORSE_CHAR_GAP_MS,false);
     assert(!strcmp(tx,"R A E") && !memcmp(recent_text,"R A ??E",7));
-    assert(frame[34][54]==0xF800 && frame[34][66]==0xF800);
+    assert(frame[34][70]==0xF800 && frame[34][82]==0xF800);
     for (char c='A';c<='F';c++) AppendText(c);
     LCD_ShowText(recent_text);
     assert(!memcmp(recent_text," ??EABCDEF",10));
-    assert(frame[34][18]==0xF800 && frame[34][30]==0xF800 && frame[34][42]==0xFFFF);
+    assert(frame[34][34]==0xF800 && frame[34][46]==0xF800 && frame[34][58]==0xFFFF);
     text_length=0;
     for (char c='A';c<='J';c++) AppendText(c);
     assert(!memcmp(recent_text,"ABCDEFGHIJ",10));
@@ -147,7 +161,7 @@ static void TestDisplay(void)
     assert(morse.mark_count==1);
     event = TELEGRAPH_OVERRUN;
     ProcessMorse();
-    assert(!morse.marks[0] && !frame[16][63] && !strcmp(tx,"R A E"));
+    assert(!morse.marks[0] && !frame[16][79] && !strcmp(tx,"R A E"));
     assert(!memcmp(recent_text,"BCDEFGHIJK",10));
 }
 
@@ -172,7 +186,7 @@ static void TestNumerals(void)
     for (int cell=0; cell<10; ++cell)
     {
         unsigned lit = 0;
-        for (int x=4+12*cell; x<16+12*cell; ++x)
+        for (int x=20+12*cell; x<32+12*cell; ++x)
             for (int y=34; y<48; ++y)
                 lit += frame[y][x]==0xFFFF;
         assert(lit>0);
@@ -219,7 +233,7 @@ static void TestControls(void)
     Step(MORSE_WORD_GAP_MS,false);
     assert(!strcmp(tx,"A \b\b\b90\r") && !text_length);
     for (unsigned y=30;y<52;y++)
-        for (unsigned x=0;x<128;x++) assert(!frame[y][x]);
+        for (unsigned x=0;x<LCD_WIDTH;x++) assert(!frame[y][x]);
     TypeCode(".");
     assert(!strcmp(tx,"A \b\b\b90\rE") && recent_text[0]=='E');
 }
@@ -241,9 +255,9 @@ static void TestBle(void)
     h1_count = 0;
     UART_STM2ESP_Init();
     LCD_ShowBle(BLE_UNKNOWN);
-    assert(x0==0 && x1==51 && y0==132 && y1==153);
+    assert(x0==0 && x1==51 && y0==100 && y1==121);
     LCD_ShowBatteryVoltage(3789);
-    assert(x0==52 && x1==127 && y0==132 && y1==153);
+    assert(x0==52 && x1==159 && y0==100 && y1==121);
     unsigned before = windows;
     Receive("junkBLE:1\nBLE:0x\nBLE:1\r\r\n123456789BLE:1\nBL"); Drain();
     assert(UART_GetBleStatus()==BLE_UNKNOWN && windows==before);

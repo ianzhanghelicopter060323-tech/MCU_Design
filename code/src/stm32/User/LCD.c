@@ -72,7 +72,7 @@ void LCD_Init(void)
         {0xC4U, 2U, {0x8AU, 0xEEU}},         // 电源控制 5
         {0xC5U, 1U, {0x0EU}},               // 公共电极电压
         {0x20U, 0U, {0U}},                 // 关闭显示反相
-        {0x36U, 1U, {0xC8U}},               // 竖屏扫描方向
+        {0x36U, 1U, {0x68U}},               // MX | MV | BGR，相对原竖屏逆时针旋转 90°
         {0x3AU, 1U, {0x05U}}                // RGB565，每像素发送 2 字节
     };
 
@@ -135,7 +135,7 @@ static const uint8_t digits[][7] = {
 static const uint8_t blank[7] = {0U};
 
 static const uint8_t question[7] = {0x0E, 0x11, 1, 2, 4, 0, 4};
-enum { BLE_WIDTH = 52 };
+enum { BLE_WIDTH = 52, STATUS_TOP = LCD_HEIGHT - 28 };
 
 static void LCD_DrawGlyphs(uint16_t left, uint16_t top, uint16_t width,
                            uint16_t errors, const uint8_t *const *glyphs, uint16_t count)
@@ -184,7 +184,7 @@ void LCD_ShowBatteryVoltage(uint16_t millivolts)
         digits[centivolts / 100U % 10U], point,
         digits[centivolts / 10U % 10U], digits[centivolts % 10U], unit_v
     };
-    LCD_DrawGlyphs(BLE_WIDTH, 132U, LCD_WIDTH - BLE_WIDTH, 0U,
+    LCD_DrawGlyphs(BLE_WIDTH, STATUS_TOP, LCD_WIDTH - BLE_WIDTH, 0U,
                    glyphs, sizeof(glyphs) / sizeof(glyphs[0]));
 }
 
@@ -249,7 +249,7 @@ void LCD_ShowBle(BleStatus status)
         letters['B' - 'A'], letters['L' - 'A'], letters['E' - 'A'],
         status == BLE_UNKNOWN ? question : digits[status == BLE_CONNECTED]
     };
-    LCD_DrawGlyphs(0U, 132U, BLE_WIDTH, 0U, glyphs, 4U);
+    LCD_DrawGlyphs(0U, STATUS_TOP, BLE_WIDTH, 0U, glyphs, 4U);
 }
 
 void LCD_ShowText(const char text[LCD_MORSE_TEXT_WIDTH])

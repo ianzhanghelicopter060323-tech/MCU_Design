@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "BleStatus.h"
 
-enum { LCD_WIDTH = 128, LCD_HEIGHT = 160 };
+enum { LCD_WIDTH = 160, LCD_HEIGHT = 128 };
 enum { LCD_MORSE_TEXT_WIDTH = 10 };
 
 // 初始化控制引脚和 ST7735，调用前先执行 Delay_Init() 和 SPI2_Init()。
