@@ -7,6 +7,7 @@
 
 #define RX_CAPACITY 4096U
 #define ECHO_CAPACITY 2048U
+#define REPLY_CAPACITY (ECHO_CAPACITY + 64U)
 #define ECHO_QUEUE_SIZE 4U
 
 static unsigned char rx[RX_CAPACITY];
@@ -23,6 +24,8 @@ static unsigned int payload_left, payload_used;
 static char line[96];
 static unsigned int line_used;
 static int discard_line, capture_payload;
+static unsigned int link_reset_mask;
+static unsigned char reply_buf[REPLY_CAPACITY];
 
 enum Reply { NONE, OK, PROMPT, SENT, REPLY_ERROR };
 static enum Reply reply;
@@ -51,6 +54,11 @@ static int read_byte(unsigned char *byte)
 
 static void parse_line(void)
 {
+    if (line_used >= 8U && line[0] >= '0' && line[0] <= '4' &&
+        (strcmp(line + 1, ",CLOSED") == 0 || strcmp(line + 1, ",CONNECT") == 0)) {
+        link_reset_mask |= (1U << (unsigned int)(line[0] - '0'));
+        return;
+    }
     if (strcmp(line, "OK") == 0) {
         reply = OK;
     } else if (strcmp(line, "SEND OK") == 0) {
@@ -165,6 +173,7 @@ int WIFI_Configuration(void)
     __enable_irq();
     echo_read = echo_write = echo_count = payload_left = line_used = 0;
     discard_line = 0;
+    link_reset_mask = 0;
 
     return command("AT\r\n", OK, 1500U) &&
            command("ATE0\r\n", OK, 1500U) &&
@@ -175,29 +184,52 @@ int WIFI_Configuration(void)
            command("AT+CIPSERVER=1,5000\r\n", OK, 2000U);
 }
 
-int WIFI_Poll(void (*on_receive)(const unsigned char *, unsigned int))
+int WIFI_Poll(const WIFI_Handlers *handlers)
 {
     unsigned char byte;
     char send_command[32];
     struct EchoFrame *frame;
+    unsigned int reply_len;
+    unsigned int link_id;
 
-    while (!rx_error && !echo_count && read_byte(&byte)) {
+    while (!rx_error && !echo_count && !link_reset_mask && read_byte(&byte)) {
         parse_byte(byte);
     }
     if (rx_error) {
         printf("ESP8266 UART receive error\r\n");
         return 0;
     }
+    if (link_reset_mask != 0U) {
+        for (link_id = 0U; link_id < 5U; ++link_id) {
+            if (link_reset_mask & (1U << link_id)) {
+                link_reset_mask &= ~(1U << link_id);
+                if (handlers != 0 && handlers->on_disconnect != 0) {
+                    handlers->on_disconnect(link_id);
+                }
+            }
+        }
+    }
+    if (handlers != 0 && handlers->on_tick != 0) {
+        handlers->on_tick(wifi_millis);
+    }
     if (echo_count != 0) {
         frame = &echo_queue[echo_read];
-        on_receive(frame->data, frame->length);
-        sprintf(send_command, "AT+CIPSEND=%u,%u\r\n", frame->id, frame->length);
-        printf("TCP RX id=%u len=%u\r\n", frame->id, frame->length);
-        if (command(send_command, PROMPT, 2500U)) {
-            reply = NONE;
-            UART5_Senddata(frame->data, frame->length);
-            if (!wait_reply(SENT, 5000U)) {
-                printf("TCP echo failed\r\n");
+        if (handlers != 0 && handlers->on_receive != 0) {
+            reply_len = handlers->on_receive(frame->id, frame->data, frame->length,
+                                             wifi_millis, reply_buf, sizeof(reply_buf));
+        } else {
+            memcpy(reply_buf, frame->data, frame->length);
+            reply_len = frame->length;
+        }
+        if (reply_len > 0U) {
+            sprintf(send_command, "AT+CIPSEND=%u,%u\r\n", frame->id, reply_len);
+            printf("TCP RX id=%u len=%u tx=%u\r\n", frame->id, frame->length, reply_len);
+            if (command(send_command, PROMPT, 2500U)) {
+                reply = NONE;
+                UART5_Senddata(reply_buf, reply_len);
+                if (!wait_reply(SENT, 5000U)) {
+                    printf("TCP echo failed\r\n");
+                }
             }
         }
         echo_read = (echo_read + 1U) % ECHO_QUEUE_SIZE;

@@ -32,6 +32,7 @@
 #include "USART3.h"
 #include "delay.h"
 #include "WIFI.h"
+#include "beep.h"
     
 /** @addtogroup STM32F4xx_StdPeriph_Examples
   * @{
@@ -146,6 +147,7 @@ void SysTick_Handler(void)
 {
     ++wifi_millis;
     TimingDelay_Decrement();
+    BEEP_Tick1ms();
 }
 
 void UART5_IRQHandler(void)

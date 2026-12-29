@@ -409,6 +409,11 @@
               <FilePath>..\User\TelegraphDisplay.c</FilePath>
             </File>
             <File>
+              <FileName>TelegraphProtocol.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\User\TelegraphProtocol.c</FilePath>
+            </File>
+            <File>
               <FileName>stm32f4xx_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\User\stm32f4xx_it.c</FilePath>
@@ -443,6 +448,11 @@
               <FileType>1</FileType>
               <FilePath>..\Libraries\STM32F4xx_StdPeriph_Driver\src\stm32f4xx_usart.c</FilePath>
             </File>
+            <File>
+              <FileName>stm32f4xx_tim.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\Libraries\STM32F4xx_StdPeriph_Driver\src\stm32f4xx_tim.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -462,6 +472,11 @@
               <FileName>WIFI.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\BaseDrive\WIFI.c</FilePath>
+            </File>
+            <File>
+              <FileName>beep.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\BaseDrive\beep.c</FilePath>
             </File>
             <File>
               <FileName>lcd.c</FileName>
