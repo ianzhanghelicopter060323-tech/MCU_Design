@@ -175,7 +175,7 @@ int WIFI_Configuration(void)
            command("AT+CIPSERVER=1,5000\r\n", OK, 2000U);
 }
 
-int WIFI_Poll(void)
+int WIFI_Poll(void (*on_receive)(const unsigned char *, unsigned int))
 {
     unsigned char byte;
     char send_command[32];
@@ -190,6 +190,7 @@ int WIFI_Poll(void)
     }
     if (echo_count != 0) {
         frame = &echo_queue[echo_read];
+        on_receive(frame->data, frame->length);
         sprintf(send_command, "AT+CIPSEND=%u,%u\r\n", frame->id, frame->length);
         printf("TCP RX id=%u len=%u\r\n", frame->id, frame->length);
         if (command(send_command, PROMPT, 2500U)) {
